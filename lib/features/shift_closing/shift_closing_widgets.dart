@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/utils/formatters.dart';
 
 class ShiftStatBox extends StatelessWidget {
   final String label;
@@ -44,13 +45,13 @@ class ShiftStatBox extends StatelessWidget {
 }
 
 class RevenueBreakdownCard extends StatelessWidget {
-  final int cashAmount;
+  final num cashAmount;
   final int cashPercent;
-  final int cardAmount;
+  final num cardAmount;
   final int cardPercent;
-  final int walletAmount;
+  final num walletAmount;
   final int walletPercent;
-  final int totalAmount;
+  final num totalAmount;
 
   const RevenueBreakdownCard({
     super.key,
@@ -78,19 +79,22 @@ class RevenueBreakdownCard extends StatelessWidget {
           Text(AppStrings.revenueByPayment,
               style: AppFonts.sectionTitle.copyWith(fontSize: 18)),
           const SizedBox(height: 12),
-          _row('نقدي', '$cashAmount ${AppStrings.currency} · $cashPercent%'),
+          _row(
+            'نقدي',
+            '${formatCurrencyAmount(cashAmount)} ${AppStrings.currency} · $cashPercent%',
+          ),
           const SizedBox(height: 8),
           _row('بطاقة (POS)',
-              '$cardAmount ${AppStrings.currency} · $cardPercent%'),
+              '${formatCurrencyAmount(cardAmount)} ${AppStrings.currency} · $cardPercent%'),
           const SizedBox(height: 8),
           _row('محفظة',
-              '$walletAmount ${AppStrings.currency} · $walletPercent%'),
+              '${formatCurrencyAmount(walletAmount)} ${AppStrings.currency} · $walletPercent%'),
           const Divider(height: 20, color: AppColors.borderLight),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '$totalAmount ${AppStrings.currency}',
+                '${formatCurrencyAmount(totalAmount)} ${AppStrings.currency}',
                 style: AppFonts.bodyBold.copyWith(fontSize: 18),
               ),
               const Text(AppStrings.total, style: AppFonts.bodyBold),

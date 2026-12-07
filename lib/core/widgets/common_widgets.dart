@@ -6,7 +6,7 @@ import '../constants/app_strings.dart';
 class PrimaryActionButton extends StatelessWidget {
   final String label;
   final IconData? icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const PrimaryActionButton({
     super.key,
@@ -18,7 +18,7 @@ class PrimaryActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 361,
+      width: double.infinity,
       height: 56,
       child: ElevatedButton(
         onPressed: onPressed,
@@ -187,7 +187,7 @@ class AppBottomNavBar extends StatelessWidget {
       (Icons.home_outlined, Icons.home, AppStrings.navHome),
       (Icons.confirmation_number_outlined, Icons.confirmation_number, AppStrings.navBooking),
       (Icons.check, Icons.check, AppStrings.navActivate),
-      (Icons.attach_file, Icons.attach_file, AppStrings.navTransactions),
+      (Icons.receipt_long_outlined, Icons.receipt_long, AppStrings.navTransactions),
       (Icons.access_time, Icons.access_time_filled, AppStrings.navShift),
     ];
 

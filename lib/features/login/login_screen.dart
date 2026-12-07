@@ -3,9 +3,30 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/static_data.dart';
+import '../../data/services/staff_auth_service.dart';
+import '../../data/services/cashier_api_service.dart';
+import '../../core/network/api_exception.dart';
 import '../home/home_screen.dart';
 import 'login_widgets.dart';
+
+class _StationOption {
+  final String id;
+  final String name;
+  final List<_WindowOption> windows;
+
+  const _StationOption({
+    required this.id,
+    required this.name,
+    required this.windows,
+  });
+}
+
+class _WindowOption {
+  final String id;
+  final String name;
+
+  const _WindowOption({required this.id, required this.name});
+}
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,12 +36,173 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _codeController =
-      TextEditingController(text: StaticData.currentStaff.employeeCode);
-  final _passController = TextEditingController(text: '12345678');
+  final _codeController = TextEditingController();
+  final _passController = TextEditingController();
   bool _obscurePassword = true;
-  bool _rememberMe = true;
-  String _selectedWindow = 'القاهرة · شباك 2';
+  String _selectedWindow = '';
+  String? _stationId;
+  String? _windowId;
+  List<_StationOption> _stations = [];
+  bool _isLoadingLocations = true;
+  String? _locationsError;
+  bool _isLoading = false;
+  final StaffAuthService _authService = StaffAuthService();
+  final CashierApiService _cashierApi = CashierApiService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStationsAndWindows();
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _passController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadStationsAndWindows() async {
+    setState(() {
+      _isLoadingLocations = true;
+      _locationsError = null;
+    });
+    try {
+      final stationDtos = await _cashierApi.stations();
+      final stations = stationDtos.map((value) {
+        if (value is! Map) {
+          throw const FormatException('Invalid station response');
+        }
+        final json = Map<String, dynamic>.from(value);
+        final id = json['id']?.toString() ?? '';
+        if (id.isEmpty) {
+          throw const FormatException('Station response is missing its ID');
+        }
+        return (
+          id: id,
+          name: json['nameAr']?.toString() ??
+              json['nameEn']?.toString() ??
+              json['code']?.toString() ??
+              id
+        );
+      }).toList();
+
+      final stationWindows = await Future.wait(
+        stations.map((station) async {
+          final windowDtos = await _cashierApi.stationWindows(station.id);
+          final windows = windowDtos.map((value) {
+            if (value is! Map) {
+              throw FormatException(
+                'Invalid window response for ${station.name}',
+              );
+            }
+            final json = Map<String, dynamic>.from(value);
+            final id =
+                json['windowId']?.toString() ?? json['id']?.toString() ?? '';
+            if (id.isEmpty) {
+              throw FormatException(
+                'Window response for ${station.name} is missing its ID',
+              );
+            }
+            final number =
+                json['windowNumber']?.toString() ?? json['number']?.toString();
+            final name = json['nameAr']?.toString() ??
+                json['name']?.toString() ??
+                json['windowName']?.toString() ??
+                (number == null ? id : 'شباك $number');
+            return _WindowOption(id: id, name: name);
+          }).toList();
+          return _StationOption(
+            id: station.id,
+            name: station.name,
+            windows: windows,
+          );
+        }),
+      );
+      if (stationWindows.isEmpty) {
+        throw StateError('لم يتم العثور على محطات متاحة');
+      }
+      if (!mounted) return;
+      setState(() {
+        _stations = stationWindows;
+        _isLoadingLocations = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingLocations = false;
+        _locationsError = error.toString();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تحميل المحطات والشبابيك: $error')),
+      );
+    }
+  }
+
+  Future<void> _selectStationWindow() async {
+    if (_isLoadingLocations) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('جارٍ تحميل المحطات والشبابيك')),
+      );
+      return;
+    }
+    if (_locationsError != null) {
+      await _loadStationsAndWindows();
+      return;
+    }
+
+    final selection = await showModalBottomSheet<
+        ({String stationId, String windowId, String label})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.7,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              for (final station in _stations)
+                ExpansionTile(
+                  title: Text(station.name, style: AppFonts.bodyBold),
+                  subtitle: Text(station.id, style: AppFonts.subtitle),
+                  initiallyExpanded: station.id == _stationId,
+                  children: station.windows.isEmpty
+                      ? const [
+                          ListTile(title: Text('لا توجد شبابيك لهذه المحطة')),
+                        ]
+                      : [
+                          for (final window in station.windows)
+                            ListTile(
+                              title: Text(window.name),
+                              subtitle: Text(window.id),
+                              trailing: station.id == _stationId &&
+                                      window.id == _windowId
+                                  ? const Icon(Icons.check,
+                                      color: AppColors.primaryRed)
+                                  : null,
+                              onTap: () => Navigator.pop(
+                                context,
+                                (
+                                  stationId: station.id,
+                                  windowId: window.id,
+                                  label: '${station.name} · ${window.name}',
+                                ),
+                              ),
+                            ),
+                        ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      _stationId = selection.stationId;
+      _windowId = selection.windowId;
+      _selectedWindow = selection.label;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.only(bottom:12 ,right:16 ,left:16 ),
+            padding: const EdgeInsets.only(bottom: 12, right: 16, left: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -81,64 +263,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 16),
                 StationWindowSelector(
                   label: AppStrings.stationWindow,
-                  selectedValue: _selectedWindow,
-                  onTap: () {
-                    setState(() {
-                      _selectedWindow = _selectedWindow == 'القاهرة · شباك 2'
-                          ? 'أسيوط · شباك 1'
-                          : 'القاهرة · شباك 2';
-                    });
-                  },
+                  selectedValue: _isLoadingLocations
+                      ? 'جارٍ تحميل المحطات والشبابيك...'
+                      : _selectedWindow,
+                  onTap: _selectStationWindow,
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: () => setState(() => _rememberMe = !_rememberMe),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: _rememberMe
-                                  ? AppColors.navyDark
-                                  : AppColors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: AppColors.navyDark),
-                            ),
-                            child: _rememberMe
-                                ? const Icon(Icons.check,
-                                    color: AppColors.white, size: 15)
-                                : null,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(AppStrings.rememberMe,
-                              style: AppFonts.bodyMedium),
-                        ],
-                      ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: _forgotPassword,
+                    child: Text(
+                      AppStrings.forgotPassword,
+                      style: AppFonts.bodyMedium
+                          .copyWith(color: AppColors.linkBlue),
                     ),
-                    TextButton(
-                      onPressed: () {},
-                      child: Text(
-                        AppStrings.forgotPassword,
-                        style: AppFonts.bodyMedium
-                            .copyWith(color: AppColors.linkBlue),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 30),
                 PrimaryActionButton(
                   label: AppStrings.loginBtn,
                   icon: Icons.lock_outline,
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => const HomeScreen()),
-                    );
-                  },
+                  onPressed: _isLoading ? null : _login,
                 ),
               ],
             ),
@@ -146,5 +292,57 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _forgotPassword() async {
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (_) => ForgotPasswordDialog(authService: _authService),
+    );
+    if (reset == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تغيير كلمة المرور بنجاح')),
+      );
+    }
+  }
+
+  Future<void> _login() async {
+    if (_codeController.text.trim().isEmpty || _passController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل كود الموظف وكلمة السر')),
+      );
+      return;
+    }
+    if (_stationId == null || _windowId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اختر المحطة والشباك أولاً')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await _authService.login(
+        employeeCode: _codeController.text.trim(),
+        password: _passController.text,
+        role: 'Cashier',
+        stationId: _stationId,
+        windowId: _windowId,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message =
+          error is ApiException ? error.message : 'تعذر الاتصال بالخادم';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 }

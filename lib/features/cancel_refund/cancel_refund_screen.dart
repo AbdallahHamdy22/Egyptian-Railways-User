@@ -3,21 +3,71 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../data/services/cashier_api_service.dart';
+import '../../core/network/api_exception.dart';
 import 'cancel_refund_widgets.dart';
 
 class CancelRefundScreen extends StatefulWidget {
-  const CancelRefundScreen({super.key});
+  final String? initialReference;
+  final num? initialPrice;
+
+  const CancelRefundScreen({
+    super.key,
+    this.initialReference,
+    this.initialPrice,
+  });
 
   @override
   State<CancelRefundScreen> createState() => _CancelRefundScreenState();
 }
 
 class _CancelRefundScreenState extends State<CancelRefundScreen> {
-  final _codeController = TextEditingController(text: 'ENR-482913');
-  String _reason = 'طلب الراكب';
+  final _codeController = TextEditingController();
+  String _reason = 'PassengerRequest';
+  final CashierApiService _cashierApi = CashierApiService();
+  Map<String, dynamic>? _booking;
+  num _refundedAmount = 0;
+  bool _isLoadingBooking = false;
+  bool _bookingCancellable = false;
+  final String _idempotencyKey =
+      'cashier-${DateTime.now().microsecondsSinceEpoch}';
+
+  @override
+  void initState() {
+    super.initState();
+    final reference = widget.initialReference?.trim();
+    if (reference != null && reference.isNotEmpty) {
+      _codeController.text = reference;
+      _loadBooking();
+    }
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final train = _booking?['trainNumber']?.toString() ?? '';
+    final from = _booking?['fromStation']?.toString() ?? '';
+    final to = _booking?['toStation']?.toString() ?? '';
+    final travelDate = _booking?['travelDate']?.toString() ?? '';
+    final departure = _booking?['departure']?.toString() ?? '';
+    final carriage =
+        int.tryParse(_booking?['carriageNumber']?.toString() ?? '') ?? 0;
+    final seat = int.tryParse(_booking?['seatNumber']?.toString() ?? '') ?? 0;
+    final initialPrice =
+        _codeController.text.trim() == widget.initialReference?.trim()
+            ? widget.initialPrice
+            : null;
+    final ticketPrice = num.tryParse(
+          (_booking?['price'] ?? _booking?['amount'])?.toString() ?? '',
+        ) ??
+        initialPrice ??
+        0;
+    final canCancel = _bookingCancellable;
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
@@ -59,6 +109,16 @@ class _CancelRefundScreenState extends State<CancelRefundScreen> {
                     Expanded(
                       child: TextField(
                         controller: _codeController,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (_) {
+                          if (_booking != null) {
+                            setState(() {
+                              _booking = null;
+                              _bookingCancellable = false;
+                            });
+                          }
+                        },
+                        onSubmitted: (_) => _loadBooking(),
                         style: AppFonts.bodyBold,
                         decoration: const InputDecoration(
                           border: InputBorder.none,
@@ -66,55 +126,81 @@ class _CancelRefundScreenState extends State<CancelRefundScreen> {
                         ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'بحث',
+                      onPressed: _isLoadingBooking ? null : _loadBooking,
+                      icon: const Icon(Icons.search),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('قطار 971', style: AppFonts.subtitle),
-                        Text(
-                          'أسيوط ← القاهرة',
-                          style: AppFonts.bodyBold.copyWith(fontSize: 17),
+              if (_isLoadingBooking)
+                const Center(child: CircularProgressIndicator())
+              else if (_booking == null)
+                const Text(
+                  'أدخل رقم الحجز واضغط Enter لعرض بيانات التذكرة',
+                  style: AppFonts.subtitle,
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.borderLight),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(train.isEmpty ? '' : 'قطار $train',
+                              style: AppFonts.subtitle),
+                          Text(
+                            '$from ← $to',
+                            style: AppFonts.bodyBold.copyWith(fontSize: 17),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$travelDate · $departure · عربة $carriage · كرسي $seat',
+                        style: AppFonts.bodyRegular,
+                      ),
+                      if (!canCancel)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            'لا يمكن إلغاء هذه التذكرة لأنها لم تعد معلقة',
+                            style: TextStyle(color: AppColors.primaryRed),
+                          ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'الجمعة 4 ديسمبر · 07:05 · عربة 5 · كرسي 1',
-                      style: AppFonts.bodyRegular,
-                    ),
-                    const Divider(height: 20, color: AppColors.borderLight),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('الشباك · نقدي', style: AppFonts.bodyBold),
-                        Text('قناة الحجز', style: AppFonts.subtitle),
-                      ],
-                    ),
-                  ],
+                      const Divider(height: 20, color: AppColors.borderLight),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _booking?['passengerName']?.toString() ?? '',
+                            style: AppFonts.bodyBold,
+                          ),
+                          const Text('الراكب', style: AppFonts.subtitle),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 14),
               const Text(AppStrings.cancelReason, style: AppFonts.subtitle),
               const SizedBox(height: 6),
               InkWell(
                 onTap: () {
                   setState(() {
-                    _reason = _reason == 'طلب الراكب'
-                        ? 'تأجيل السفر'
-                        : 'طلب الراكب';
+                    _reason =
+                        _reason == 'PassengerRequest'
+                            ? 'PlansChanged'
+                            : 'PassengerRequest';
                   });
                 },
                 borderRadius: BorderRadius.circular(14),
@@ -129,17 +215,23 @@ class _CancelRefundScreenState extends State<CancelRefundScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.chevron_left, color: AppColors.slateGray),
-                      Text(_reason, style: AppFonts.bodyBold),
+                      const Icon(Icons.chevron_left,
+                          color: AppColors.slateGray),
+                      Text(
+                        _reason == 'PassengerRequest'
+                            ? 'طلب الراكب'
+                            : 'تأجيل السفر',
+                        style: AppFonts.bodyBold,
+                      ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 14),
-              const RefundSummaryCard(
-                ticketPrice: 185,
+              RefundSummaryCard(
+                ticketPrice: ticketPrice,
                 refundMethod: 'نقدي',
-                refundedAmount: 185,
+                refundedAmount: _refundedAmount,
               ),
               const SizedBox(height: 12),
               Container(
@@ -170,7 +262,7 @@ class _CancelRefundScreenState extends State<CancelRefundScreen> {
               const Spacer(),
               PrimaryActionButton(
                 label: AppStrings.confirmCancelRefund,
-                onPressed: () => Navigator.pop(context),
+                onPressed: canCancel ? _cancelAndRefund : null,
               ),
               const SizedBox(height: 10),
               SecondaryActionButton(
@@ -183,5 +275,75 @@ class _CancelRefundScreenState extends State<CancelRefundScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _loadBooking() async {
+    final reference = _codeController.text.trim();
+    if (reference.isEmpty || _isLoadingBooking) return;
+    setState(() => _isLoadingBooking = true);
+    try {
+      final tickets = await _cashierApi.findBooking(reference);
+      if (!mounted) return;
+      final matches = tickets.whereType<Map>().toList();
+      if (matches.isEmpty) {
+        throw StateError('لم يتم العثور على تذكرة لهذا الرقم');
+      }
+      final parsedTickets = matches
+          .map((ticket) => Map<String, dynamic>.from(ticket))
+          .toList();
+      final totalPrice = parsedTickets.fold<num>(
+        0,
+        (total, ticket) =>
+            total +
+            (num.tryParse(ticket['price']?.toString() ?? '') ?? 0),
+      );
+      setState(() {
+        _booking = {
+          ...parsedTickets.first,
+          if (totalPrice > 0) 'price': totalPrice,
+        };
+        _bookingCancellable = parsedTickets.every(
+          (ticket) =>
+              (ticket['status']?.toString().toLowerCase() ?? '') ==
+              'pendingactivation',
+        );
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException ? error.message : error.toString();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _isLoadingBooking = false);
+    }
+  }
+
+  Future<void> _cancelAndRefund() async {
+    if (_isLoadingBooking) return;
+    if (_booking == null) {
+      await _loadBooking();
+      return;
+    }
+    try {
+      final cancelled = await _cashierApi.cancelBooking(
+        reference: _codeController.text.trim(),
+        reason: _reason,
+        idempotencyKey: _idempotencyKey,
+      );
+      if (!mounted) return;
+      setState(() {
+        _refundedAmount = num.tryParse(
+              cancelled['refundAmount']?.toString() ?? '',
+            ) ??
+            0;
+      });
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      final message =
+          error is ApiException ? error.message : 'تعذر إلغاء الحجز';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 }

@@ -3,14 +3,82 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/identity_verification_dialog.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/services/cashier_api_service.dart';
 import '../activation_success/activation_success_screen.dart';
 import 'ticket_fine_widgets.dart';
 
 class TicketFineScreen extends StatelessWidget {
-  const TicketFineScreen({super.key});
+  final Map<String, dynamic>? scanResult;
+  final String source;
+  final bool returnAfterActivation;
+  final CashierApiService _cashierApi = CashierApiService();
+  TicketFineScreen({
+    super.key,
+    this.scanResult,
+    this.source = 'ManualEntry',
+    this.returnAfterActivation = false,
+  });
+
+  Future<void> _collectFineAndActivate(BuildContext context) async {
+    final ticket = scanResult?['ticket'] is Map
+        ? Map<String, dynamic>.from(scanResult!['ticket'] as Map)
+        : null;
+    final ticketId = ticket?['ticketId']?.toString();
+    if (ticketId == null || ticketId.isEmpty) return;
+    final identity = await showIdentityVerificationDialog(
+      context,
+      passengerNames: [
+        ticket?['passengerName']?.toString() ?? '',
+      ],
+    );
+    if (identity == null || !context.mounted) return;
+    try {
+      final activationResult = await _cashierApi.activateTicket(
+        ticketId: ticketId,
+        idVerified: identity.idVerified,
+        nameMatches: identity.nameMatches,
+        collectFine: true,
+        source: source,
+      );
+      if (!context.mounted) return;
+      if (returnAfterActivation) {
+        Navigator.pop(context, activationResult);
+        return;
+      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              ActivationSuccessScreen(activationResult: activationResult),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final ticket = scanResult?['ticket'] is Map
+        ? Map<String, dynamic>.from(scanResult!['ticket'] as Map)
+        : null;
+    final reference = ticket?['bookingReference']?.toString() ?? '';
+    final fineAmount =
+        double.tryParse(ticket?['outstandingFineAmount']?.toString() ?? '') ??
+            0;
+    final route =
+        '${ticket?['fromStation']?.toString() ?? ''} ← ${ticket?['toStation']?.toString() ?? ''}';
+    final departure = ticket?['departure']?.toString() ?? '';
+    final train = ticket?['trainNumber']?.toString() ?? '';
+    final travelDate = ticket?['travelDate']?.toString() ?? '';
+    final carriage =
+        int.tryParse(ticket?['carriageNumber']?.toString() ?? '') ?? 0;
+    final seat = int.tryParse(ticket?['seatNumber']?.toString() ?? '') ?? 0;
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
@@ -27,28 +95,42 @@ class TicketFineScreen extends StatelessWidget {
                     children: [
                       Text(AppStrings.ticketDetailsTitle,
                           style: AppFonts.sectionTitle.copyWith(fontSize: 22)),
-                      const Text('بانتظار التفعيل · ENR-482913',
-                          style: AppFonts.subtitle),
+                      Text(
+                        reference.isEmpty
+                            ? 'بانتظار التفعيل'
+                            : 'بانتظار التفعيل · $reference',
+                        style: AppFonts.subtitle,
+                      ),
                     ],
                   ),
                   const CircularBackButton(),
                 ],
               ),
               const SizedBox(height: 18),
-              const FineTicketHeaderCard(),
+              FineTicketHeaderCard(
+                route: route,
+                departure: departure,
+                arrival: '',
+                details:
+                    'قطار $train · $travelDate · عربة $carriage · كرسي $seat',
+              ),
               const SizedBox(height: 14),
-              const DueFineAlertCard(),
+              DueFineAlertCard(
+                message: fineAmount > 0
+                    ? 'تتطلب التذكرة تحصيل غرامة ${formatCurrencyAmount(fineAmount)} قبل التفعيل.'
+                    : 'تتطلب التذكرة تحصيل الغرامة قبل التفعيل.',
+              ),
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '23 ${AppStrings.currency}',
+                    '${formatCurrencyAmount(fineAmount)} ${AppStrings.currency}',
                     style: AppFonts.bodyBold
                         .copyWith(color: AppColors.primaryRed, fontSize: 18),
                   ),
                   const Text(
-                    'الغرامة المطلوبة (1/8 × 185)',
+                    'الغرامة المطلوبة',
                     style: AppFonts.subtitle,
                   ),
                 ],
@@ -68,18 +150,18 @@ class TicketFineScreen extends StatelessWidget {
               const Spacer(),
               PrimaryActionButton(
                 label: AppStrings.collectFineAndActivate,
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ActivationSuccessScreen()),
-                  );
-                },
+                onPressed: () => _collectFineAndActivate(context),
               ),
               const SizedBox(height: 10),
               SecondaryActionButton(
                 label: AppStrings.scanAnotherTicket,
-                onPressed: () => Navigator.pop(context),
+                onPressed: () {
+                  if (returnAfterActivation) {
+                    Navigator.pop(context);
+                  } else {
+                    Navigator.pop(context, true);
+                  }
+                },
               ),
             ],
           ),

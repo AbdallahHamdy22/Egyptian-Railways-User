@@ -44,7 +44,7 @@ class AppStrings {
 
   // إصدار التذكرة
   static const String ticketIssuedTitle = 'تم إصدار التذكرة';
-  static const String activateAndPrint = 'تفعيل التذكرة وطباعتها';
+  static const String activateAndViewQr = 'تفعيل وعرض QR';
   static const String activateOnly = 'تفعيل فقط';
   static const String bookAnotherTicket = 'حجز تذكرة جديدة';
 

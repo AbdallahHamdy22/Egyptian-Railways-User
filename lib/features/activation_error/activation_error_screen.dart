@@ -8,10 +8,18 @@ import '../home/home_screen.dart';
 import 'activation_error_widgets.dart';
 
 class ActivationErrorScreen extends StatelessWidget {
-  const ActivationErrorScreen({super.key});
+  final Map<String, dynamic>? scanResult;
+  const ActivationErrorScreen({super.key, this.scanResult});
 
   @override
   Widget build(BuildContext context) {
+    final ticket = scanResult?['ticket'] is Map
+        ? Map<String, dynamic>.from(scanResult!['ticket'] as Map)
+        : null;
+    final route =
+        '${ticket?['trainNumber']?.toString() ?? ''} · ${ticket?['fromStation']?.toString() ?? ''} ← ${ticket?['toStation']?.toString() ?? ''}';
+    final coachSeat =
+        '${ticket?['carriageNumber']?.toString() ?? ''} · ${ticket?['seatNumber']?.toString() ?? ''}';
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
@@ -41,13 +49,13 @@ class ActivationErrorScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'فُعّلت النهارده 08:41 · شباك 1 · محطة أسيوط',
+                'تم تفعيل هذه التذكرة مسبقًا',
                 style: AppFonts.subtitle,
               ),
               const SizedBox(height: 22),
-              const ActivatedTicketSummaryCard(
-                routeText: '971 · أسيوط ← القاهرة',
-                coachSeatText: '5 · 1',
+              ActivatedTicketSummaryCard(
+                routeText: route,
+                coachSeatText: coachSeat,
               ),
               const SizedBox(height: 12),
               const SupervisorWarningBanner(),
@@ -55,7 +63,7 @@ class ActivationErrorScreen extends StatelessWidget {
               PrimaryActionButton(
                 label: AppStrings.scanAnotherTicket,
                 icon: Icons.camera_alt_outlined,
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(context, true),
               ),
               const SizedBox(height: 10),
               SecondaryActionButton(

@@ -4,7 +4,17 @@ import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 
 class FineTicketHeaderCard extends StatelessWidget {
-  const FineTicketHeaderCard({super.key});
+  final String route;
+  final String departure;
+  final String arrival;
+  final String details;
+  const FineTicketHeaderCard({
+    super.key,
+    required this.route,
+    required this.departure,
+    required this.arrival,
+    required this.details,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +29,7 @@ class FineTicketHeaderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(
-            'أسيوط ← القاهرة',
+            route,
             style: AppFonts.sectionTitle
                 .copyWith(color: AppColors.white, fontSize: 22),
           ),
@@ -28,12 +38,12 @@ class FineTicketHeaderCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '13:05',
+                arrival,
                 style: AppFonts.bodyBold
                     .copyWith(color: AppColors.white, fontSize: 22),
               ),
               Text(
-                '07:05',
+                departure,
                 style: AppFonts.bodyBold
                     .copyWith(color: AppColors.white, fontSize: 22),
               ),
@@ -41,7 +51,7 @@ class FineTicketHeaderCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'قطار 971 · الجمعة 4 ديسمبر · عربة 5 · كرسي 1',
+            details,
             style: AppFonts.bodyRegular
                 .copyWith(color: AppColors.mutedBlueGray),
           ),
@@ -52,7 +62,8 @@ class FineTicketHeaderCard extends StatelessWidget {
 }
 
 class DueFineAlertCard extends StatelessWidget {
-  const DueFineAlertCard({super.key});
+  final String message;
+  const DueFineAlertCard({super.key, required this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +83,7 @@ class DueFineAlertCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'تذكرة قطار 971 (الخميس 3 ديسمبر) اتلغت تلقائي. حصّل غرامة 1/8 ثمن التذكرة قبل التفعيل.',
+            message,
             style: AppFonts.bodyMedium.copyWith(color: AppColors.navyDark),
             textAlign: TextAlign.right,
           ),

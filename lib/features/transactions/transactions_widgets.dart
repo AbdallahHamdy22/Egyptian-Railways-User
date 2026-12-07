@@ -3,7 +3,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/static_data.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models.dart';
 
 class TransactionFilterBar extends StatelessWidget {
   final int selectedIndex;
@@ -59,7 +60,7 @@ class TransactionFilterBar extends StatelessWidget {
 
 class TransactionRowTile extends StatelessWidget {
   final TicketTransactionModel item;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const TransactionRowTile({
     super.key,
@@ -82,7 +83,7 @@ class TransactionRowTile extends StatelessWidget {
                 Text(item.ticketCode, style: AppFonts.bodyBold),
                 const SizedBox(height: 2),
                 Text(
-                  '${item.timeStamp} · ${item.price} ${AppStrings.currency}',
+                  '${item.timeStamp} · ${formatCurrencyAmount(item.price)} ${AppStrings.currency}',
                   style: AppFonts.bodyRegular,
                 ),
               ],

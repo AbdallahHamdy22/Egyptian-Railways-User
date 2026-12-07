@@ -3,7 +3,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/static_data.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models.dart';
 
 class HomeActionCard extends StatelessWidget {
   final String title;
@@ -92,7 +93,7 @@ class RecentTransactionTile extends StatelessWidget {
                 Text(transaction.ticketCode, style: AppFonts.bodyBold),
                 const SizedBox(height: 2),
                 Text(
-                  '${transaction.price} ${AppStrings.currency}',
+                  '${formatCurrencyAmount(transaction.price)} ${AppStrings.currency}',
                   style: AppFonts.bodyRegular,
                 ),
               ],

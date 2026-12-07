@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
-import '../../data/static_data.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models.dart';
 
 class TripOptionCard extends StatelessWidget {
   final TrainTripModel trip;
@@ -53,7 +54,7 @@ class TripOptionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${trip.price} ${AppStrings.currency}',
+                  '${formatCurrencyAmount(trip.price)} ${AppStrings.currency}',
                   style: AppFonts.bodyBold.copyWith(fontSize: 17),
                 ),
                 const SizedBox(height: 4),

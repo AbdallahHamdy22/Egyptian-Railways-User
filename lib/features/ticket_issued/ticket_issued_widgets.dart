@@ -2,20 +2,22 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/static_data.dart';
+import '../../data/models.dart';
 
 class IssuedTicketCard extends StatelessWidget {
   final TrainTripModel trip;
   final String fromStation;
   final String toStation;
-  final int seatNumber;
+  final List<int> seatNumbers;
+  final int carriageNumber;
 
   const IssuedTicketCard({
     super.key,
     required this.trip,
     required this.fromStation,
     required this.toStation,
-    required this.seatNumber,
+    required this.seatNumbers,
+    required this.carriageNumber,
   });
 
   @override
@@ -41,7 +43,7 @@ class IssuedTicketCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'ENR-482913',
+                      'حجز جديد',
                       style: AppFonts.bodyBold
                           .copyWith(color: AppColors.mutedBlueGray),
                     ),
@@ -72,7 +74,7 @@ class IssuedTicketCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'قطار ${trip.trainNumber} · عربة 5 · كرسي $seatNumber',
+                  'قطار ${trip.trainNumber} · عربة $carriageNumber · كراسي ${seatNumbers.join(', ')}',
                   style: AppFonts.bodyRegular
                       .copyWith(color: AppColors.mutedBlueGray),
                 ),

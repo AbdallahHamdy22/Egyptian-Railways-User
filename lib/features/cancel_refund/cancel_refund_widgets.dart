@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/utils/formatters.dart';
 
 class RefundSummaryCard extends StatelessWidget {
-  final int ticketPrice;
+  final num ticketPrice;
   final String refundMethod;
-  final int refundedAmount;
+  final num refundedAmount;
 
   const RefundSummaryCard({
     super.key,
@@ -29,7 +30,8 @@ class RefundSummaryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('$ticketPrice ${AppStrings.currency}',
+              Text(
+                  '${formatCurrencyAmount(ticketPrice)} ${AppStrings.currency}',
                   style: AppFonts.bodyMedium),
               const Text(AppStrings.ticketPrice, style: AppFonts.subtitle),
             ],
@@ -47,7 +49,7 @@ class RefundSummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '$refundedAmount ${AppStrings.currency}',
+                '${formatCurrencyAmount(refundedAmount)} ${AppStrings.currency}',
                 style: AppFonts.bodyBold.copyWith(fontSize: 18),
               ),
               const Text(AppStrings.refundedAmount, style: AppFonts.bodyBold),

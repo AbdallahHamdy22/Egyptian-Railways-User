@@ -3,12 +3,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/static_data.dart';
+import '../../data/models.dart';
+import '../../data/services/cashier_api_service.dart';
 import '../booking/booking_screen.dart';
 import '../activate_ticket/activate_ticket_screen.dart';
 import '../transactions/transactions_screen.dart';
 import '../shift_closing/shift_closing_screen.dart';
-import '../ticket_fine/ticket_fine_screen.dart';
+import '../cancel_refund/cancel_refund_screen.dart';
 import 'home_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -19,6 +20,47 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final CashierApiService _cashierApi = CashierApiService();
+  Map<String, dynamic>? _dashboard;
+  List<TicketTransactionModel> _recent = [];
+  bool _isLoading = false;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final dashboard = await _cashierApi.dashboard();
+      final transactions = await _cashierApi.transactions(status: 'All');
+      if (!mounted) return;
+      setState(() {
+        _dashboard = dashboard;
+        _recent = TicketTransactionModel.latestPerTicket(
+          transactions.whereType<Map>().map(
+                (item) => TicketTransactionModel.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              ),
+        ).take(2).toList();
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
   void _onNavTap(BuildContext context, int index) {
     if (index == 0) return;
     Widget target;
@@ -43,8 +85,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final staff = StaticData.currentStaff;
-    final recent = StaticData.transactions.take(2).toList();
+    final staff = StaffSessionModel(
+      employeeCode: '',
+      employeeName: '',
+      stationName: _dashboard?['station']?.toString() ?? '',
+      windowName: _dashboard?['window']?.toString() ?? '',
+      shiftTime: _dashboard?['shiftLabel']?.toString() ?? '',
+    );
+    final recent = _recent;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
@@ -54,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.only(bottom:12 ,right:16 ,left:16 ),
+          padding: const EdgeInsets.only(bottom: 12, right: 16, left: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -72,7 +120,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppColors.navyDark,
                     ),
                   ),
-                  const SizedBox(width: 8,),
+                  const SizedBox(
+                    width: 8,
+                  ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -142,21 +192,77 @@ class _HomeScreenState extends State<HomeScreen> {
                   border: Border.all(color: AppColors.borderLight),
                 ),
                 child: Column(
-                  children: [
-                    RecentTransactionTile(
-                      transaction: recent[0],
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const TicketFineScreen()),
-                      ),
-                    ),
-                    const Divider(height: 1, color: AppColors.borderLight),
-                    RecentTransactionTile(
-                      transaction: recent[1],
-                      onTap: () {},
-                    ),
-                  ],
+                  children: _isLoading
+                      ? const [
+                          Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        ]
+                      : _loadError != null
+                          ? [
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      'تعذر تحميل العمليات: $_loadError',
+                                      textAlign: TextAlign.center,
+                                      style: AppFonts.bodyRegular,
+                                    ),
+                                    TextButton(
+                                      onPressed: _loadData,
+                                      child: const Text('إعادة المحاولة'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ]
+                          : recent.isEmpty
+                              ? [
+                                  const Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Text('لا توجد عمليات حديثة',
+                                        style: AppFonts.bodyRegular),
+                                  ),
+                                ]
+                              : [
+                                  for (var i = 0; i < recent.length; i++) ...[
+                                    if (i > 0)
+                                      const Divider(
+                                          height: 1,
+                                          color: AppColors.borderLight),
+                                    RecentTransactionTile(
+                                      transaction: recent[i],
+                                      onTap: recent[i].status ==
+                                              TicketStatusType.pending
+                                          ? () async {
+                                              final changed =
+                                                  await Navigator.push<bool>(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      CancelRefundScreen(
+                                                    initialReference:
+                                                        recent[i].ticketCode,
+                                                    initialPrice:
+                                                        recent[i].price,
+                                                  ),
+                                                ),
+                                              );
+                                              if (changed == true) _loadData();
+                                            }
+                                          : () => ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    'يمكن إلغاء التذاكر المعلقة فقط',
+                                                  ),
+                                                ),
+                                              ),
+                                    ),
+                                  ],
+                                ],
                 ),
               ),
             ],
