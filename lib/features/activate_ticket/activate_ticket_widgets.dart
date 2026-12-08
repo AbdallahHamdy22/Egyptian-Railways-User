@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/models.dart';
 
@@ -87,10 +88,59 @@ class ActivateModeSwitcher extends StatelessWidget {
 
 class TicketPreviewCard extends StatelessWidget {
   final TicketTransactionModel ticket;
-  const TicketPreviewCard({super.key, required this.ticket});
+  final String? passengerName;
+  final String? nationalId;
+  final String? passportNumber;
+
+  const TicketPreviewCard({
+    super.key,
+    required this.ticket,
+    this.passengerName,
+    this.nationalId,
+    this.passportNumber,
+  });
+
+  String _formatPaymentMethod(String method) {
+    switch (method.toLowerCase()) {
+      case 'cash':
+        return 'نقدي';
+      case 'card':
+        return 'بطاقة';
+      case 'wallet':
+        return 'محفظة';
+      default:
+        return method;
+    }
+  }
+
+  Widget _detailRow(String label, String value, {bool isLtr = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: AppFonts.subtitle),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              style: AppFonts.bodyBold,
+              textDirection: isLtr ? TextDirection.ltr : null,
+              textAlign: TextAlign.end,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final name = passengerName?.trim() ?? '';
+    final idNumber = nationalId?.trim() ?? '';
+    final passport = passportNumber?.trim() ?? '';
+    final payment = ticket.paymentMethod.trim();
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -114,22 +164,22 @@ class TicketPreviewCard extends StatelessWidget {
             style: AppFonts.sectionTitle.copyWith(fontSize: 18),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(AppStrings.coachAndSeat, style: AppFonts.subtitle),
-              Text('${ticket.coachNumber} · ${ticket.seatNumber}',
-                  style: AppFonts.bodyBold),
-            ],
+          if (name.isNotEmpty) _detailRow('الراكب', name),
+          if (idNumber.isNotEmpty)
+            _detailRow('الرقم القومي', idNumber, isLtr: true),
+          if (passport.isNotEmpty)
+            _detailRow('رقم جواز السفر', passport, isLtr: true),
+          _detailRow(
+            AppStrings.coachAndSeat,
+            '${ticket.coachNumber} · ${ticket.seatNumber}',
           ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(AppStrings.payment, style: AppFonts.subtitle),
-              Text(ticket.paymentMethod, style: AppFonts.bodyBold),
-            ],
-          ),
+          if (ticket.price > 0)
+            _detailRow(
+              AppStrings.ticketPrice,
+              '${formatCurrencyAmount(ticket.price)} ${AppStrings.currency}',
+            ),
+          if (payment.isNotEmpty)
+            _detailRow(AppStrings.payment, _formatPaymentMethod(payment)),
         ],
       ),
     );

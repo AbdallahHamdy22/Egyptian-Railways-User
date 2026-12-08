@@ -60,14 +60,16 @@ class ApiClient {
     final uri = query == null ? baseUri : baseUri.replace(queryParameters: query);
     final request = await _httpClient.openUrl(method, uri);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+    request.headers.contentType = ContentType.json;
     if (accessToken != null && accessToken!.isNotEmpty) {
       request.headers
           .set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
     }
     headers?.forEach(request.headers.set);
     if (body != null) {
-      request.write(jsonEncode(body));
+      final bytes = utf8.encode(jsonEncode(body));
+      request.contentLength = bytes.length;
+      request.add(bytes);
     }
 
     final response = await request.close();

@@ -29,8 +29,8 @@ class TicketFineScreen extends StatelessWidget {
     if (ticketId == null || ticketId.isEmpty) return;
     final identity = await showIdentityVerificationDialog(
       context,
-      passengerNames: [
-        ticket?['passengerName']?.toString() ?? '',
+      passengers: [
+        PassengerIdentityInfo.fromMap(ticket ?? const <String, dynamic>{}),
       ],
     );
     if (identity == null || !context.mounted) return;

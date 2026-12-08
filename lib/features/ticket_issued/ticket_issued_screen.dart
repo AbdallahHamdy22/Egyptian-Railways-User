@@ -84,11 +84,20 @@ class _TicketIssuedScreenState extends State<TicketIssuedScreen> {
       }
 
       if (!context.mounted) return;
+      final passengers = <PassengerIdentityInfo>[
+        for (var i = 0; i < _tickets!.length; i++)
+          PassengerIdentityInfo.fromMap({
+            ..._tickets![i],
+            if (i < widget.passengers.length)
+              for (final entry in widget.passengers[i].entries)
+                if (entry.value != null &&
+                    entry.value.toString().trim().isNotEmpty)
+                  entry.key: entry.value,
+          }),
+      ];
       final identity = await showIdentityVerificationDialog(
         context,
-        passengerNames: _tickets!
-            .map((ticket) => ticket['passengerName']?.toString() ?? '')
-            .toList(),
+        passengers: passengers,
       );
       if (identity == null || !context.mounted) return;
 

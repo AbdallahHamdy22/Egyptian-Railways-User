@@ -67,7 +67,7 @@ class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
                 0,
             price: num.tryParse(scannedTicket['price']?.toString() ?? '') ?? 0,
             timeStamp: '',
-            paymentMethod: '',
+            paymentMethod: scannedTicket['paymentMethod']?.toString().trim() ?? '',
             bookingChannel: '',
             status: ticketStatus == 'activated'
                 ? TicketStatusType.activated
@@ -189,8 +189,24 @@ class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              if (ticket != null) TicketPreviewCard(ticket: ticket),
-              const Spacer(),
+              Expanded(
+                child: ticket == null
+                    ? const SizedBox.shrink()
+                    : SingleChildScrollView(
+                        child: TicketPreviewCard(
+                          ticket: ticket,
+                          passengerName:
+                              scannedTicket?['passengerName']?.toString(),
+                          nationalId:
+                              (scannedTicket?['nationalId'] ??
+                                      scannedTicket?['nationalIdNumber'])
+                                  ?.toString(),
+                          passportNumber:
+                              scannedTicket?['passportNumber']?.toString(),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 12),
               PrimaryActionButton(
                 label: AppStrings.activateTicket,
                 icon: Icons.check,
@@ -403,8 +419,8 @@ class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
     }
     final identity = await showIdentityVerificationDialog(
       context,
-      passengerNames: [
-        ticket?['passengerName']?.toString() ?? '',
+      passengers: [
+        PassengerIdentityInfo.fromMap(ticket ?? const <String, dynamic>{}),
       ],
     );
     if (identity == null || !mounted) return;
