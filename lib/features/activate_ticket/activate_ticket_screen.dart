@@ -25,6 +25,10 @@ class ActivateTicketScreen extends StatefulWidget {
 }
 
 class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   bool _isBookingNumberMode = true;
   final _searchController = TextEditingController();
   final CashierApiService _cashierApi = CashierApiService();
@@ -228,33 +232,53 @@ class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
     try {
       late final Map<String, dynamic> result;
       if (_isBookingNumberMode) {
-        final tickets = (await _cashierApi.findBooking(code))
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList();
-        if (tickets.isEmpty) {
-          throw Exception('لم يتم العثور على تذاكر لهذا الرقم');
-        }
-        final selectedTicket = tickets.firstWhere(
-          (item) => _isPendingActivation(item['status']),
-          orElse: () => tickets.firstWhere(
-            (item) => _isAlreadyActivated(item['status']),
+        if (_isUuid(code)) {
+          final ticket = await _cashierApi.ticket(code);
+          result = {
+            'ticket': ticket,
+            'fineDue': _hasFineDue(ticket),
+          };
+        } else {
+          final tickets = (await _cashierApi.findBooking(code))
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+          if (tickets.isEmpty) {
+            throw Exception('لم يتم العثور على تذاكر لهذا الرقم');
+          }
+          final selectedTicket = tickets.firstWhere(
+            (item) => _isPendingActivation(item['status']),
             orElse: () => tickets.firstWhere(
-              _hasFineDue,
-              orElse: () =>
-                  throw Exception('لا توجد تذاكر صالحة للتفعيل لهذا الرقم'),
+              (item) => _isAlreadyActivated(item['status']),
+              orElse: () => tickets.firstWhere(
+                _hasFineDue,
+                orElse: () =>
+                    throw Exception('لا توجد تذاكر صالحة للتفعيل لهذا الرقم'),
+              ),
             ),
-          ),
-        );
-        result = {
-          'ticket': selectedTicket,
-          'fineDue': _hasFineDue(selectedTicket),
-        };
+          );
+          result = {
+            'ticket': selectedTicket,
+            'fineDue': _hasFineDue(selectedTicket),
+          };
+        }
       } else {
-        result = await _cashierApi.scanTicket(
-          code: code,
-          source: 'QrCamera',
-        );
+        try {
+          result = await _cashierApi.scanTicket(
+            code: code,
+            source: 'QrCamera',
+          );
+        } on ApiException catch (error) {
+          if (error.statusCode == 404 && _isUuid(code)) {
+            final ticket = await _cashierApi.ticket(code);
+            result = {
+              'ticket': ticket,
+              'fineDue': _hasFineDue(ticket),
+            };
+          } else {
+            rethrow;
+          }
+        }
       }
       if (!mounted) return;
       setState(() => _scannedTicket = result);
@@ -439,6 +463,8 @@ class _ActivateTicketScreenState extends State<ActivateTicketScreen> {
           .showSnackBar(SnackBar(content: Text(message)));
     }
   }
+
+  bool _isUuid(String value) => _uuidPattern.hasMatch(value);
 
   bool _isPendingActivation(Object? status) {
     final normalized =
